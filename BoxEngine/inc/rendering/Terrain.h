@@ -6,6 +6,8 @@
 #include <array>
 #include <cstdint>
 
+#include <mesh/modifiers/ModifierData.h>
+
 class Shader;
 
 struct TerrainImage
@@ -35,6 +37,38 @@ struct TerrainWaterSettings
 class Terrain
 {
 public:
+
+
+	// =====================================================
+	// TERRAIN MODIFIERS
+	// =====================================================
+
+	std::vector<ModifierData>& GetModifiers()
+	{
+		return m_modifiers;
+	}
+
+	const std::vector<ModifierData>& GetModifiers() const
+	{
+		return m_modifiers;
+	}
+
+	int GetSelectedModifierIndex() const
+	{
+		return m_selectedModifierIndex;
+	}
+
+	void SetSelectedModifierIndex(int index)
+	{
+		m_selectedModifierIndex = index;
+	}
+
+	// =====================================================
+	// END TERRAIN MODIFIERS
+	// =====================================================
+
+
+
 		
 	bool Initialize();
 
@@ -229,6 +263,16 @@ private:
 	GLuint m_VAO = 0;
 	GLuint m_VBO = 0;
 	GLuint m_EBO = 0;
+
+
+	// =====================================================
+	// TERRAIN MODIFIER STORAGE
+	// =====================================================
+
+	std::vector<ModifierData> m_modifiers;
+
+	int m_selectedModifierIndex = -1;
+	// =====================================================
 
 	std::vector<float> m_vertices;
 	std::vector<unsigned int> m_indices;

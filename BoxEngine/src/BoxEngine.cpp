@@ -1101,6 +1101,106 @@ bool BoxEngine::CreateTerrain()
     return true;
 }
 
+
+// =====================================================
+// CREATE TERRAIN SURFACE SCATTER MODIFIER
+// =====================================================
+
+bool BoxEngine::AddTerrainScatterModifier()
+{
+    if (!m_terrain)
+    {
+        BOX_LOG_WARNING(
+            "Cannot create scatter modifier: no terrain"
+        );
+
+        return false;
+    }
+
+    // Get the cells currently painted by the brush.
+    const auto& selectedCells =
+        m_terrain->GetSelectedScatterCells();
+
+    if (selectedCells.empty())
+    {
+        BOX_LOG_WARNING(
+            "Select terrain cells before adding a modifier"
+        );
+
+        return false;
+    }
+
+    // Create a normal Surface Scatter modifier.
+    ModifierData modifier;
+
+    modifier.type = ModifierType::Scatter;
+    modifier.modEnabled = true;
+
+    // Copy the selected cells into this modifier.
+    // This is a permanent copy, not a reference.
+    modifier.scatter.terrainCells = selectedCells;
+
+    // Use existing Surface Scatter settings.
+    modifier.scatter.seed = 12345;
+    modifier.scatter.maxSlope = 45.0f;
+
+
+    // =====================================================
+    // DEFAULT TERRAIN GRASS ENTRY
+    // =====================================================
+
+    ScatterEntry grassEntry;
+
+    grassEntry.name = "Fine Grass";
+    grassEntry.type = ParticleScatterType::Grass;
+
+    grassEntry.enabled = true;
+
+    // Use our existing Fine Grass variety.
+    grassEntry.assetID = 0;
+
+    // Start with a modest number of clumps.
+    grassEntry.density = 5.0f;
+
+    grassEntry.minScale = 0.8f;
+    grassEntry.maxScale = 1.2f;
+
+    grassEntry.minRotation = 0.0f;
+    grassEntry.maxRotation = 360.0f;
+
+    grassEntry.bladeCount = 7;
+    grassEntry.surfaceAlignment = 0.0f;
+
+    // Add grass to this modifier's particle list.
+    modifier.scatter.entries.push_back(
+        grassEntry
+    );
+
+
+    // Store the modifier on the terrain.
+    auto& modifiers = m_terrain->GetModifiers();
+
+    modifiers.push_back(std::move(modifier));
+
+    const int modifierIndex =
+        static_cast<int>(modifiers.size()) - 1;
+
+    m_terrain->SetSelectedModifierIndex(
+        modifierIndex
+    );
+
+    BOX_LOG_INFO(
+        "Created Terrain Surface Scatter modifier "
+        << modifierIndex
+        << " with "
+        << selectedCells.size()
+        << " terrain cells"
+    );
+
+    return true;
+}
+
+
 // Update the terrain brush position and radius for visualizing the area of effect when editing the terrain
 void BoxEngine::UpdateTerrainBrush(
     const glm::vec3& position,
@@ -2002,7 +2102,8 @@ void BoxEngine::RenderScene()
                 m_testGrassClump,
                 *m_grassBladeShader,
                 view,
-                projection
+                projection,
+                m_terrain.get()
             );
 
         }

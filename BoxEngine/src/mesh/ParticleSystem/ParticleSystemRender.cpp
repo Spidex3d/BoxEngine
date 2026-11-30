@@ -11,6 +11,8 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <glm/gtc/matrix_inverse.hpp>
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/quaternion.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -20,14 +22,12 @@
 #include <utility>
 #include <array>
 
-
-
-
 #include <cstddef>
 #include <string>
 #include <filesystem>
 #include <system_error>
 
+#include <rendering/Terrain.h>
 
 namespace
 {
@@ -51,6 +51,15 @@ namespace
     }
 }
 
+//void ParticleSystemRender::RenderGrass(
+//    const std::vector<std::unique_ptr<Entity>>& entities,
+//    GrassBlade& grassBlade,
+//    GrassBlade& brokenGrassBlade,
+//    const GrassClump& grassClump,
+//    Shader& shader,
+//    const glm::mat4& view,
+//    const glm::mat4& projection)
+
 void ParticleSystemRender::RenderGrass(
     const std::vector<std::unique_ptr<Entity>>& entities,
     GrassBlade& grassBlade,
@@ -58,7 +67,8 @@ void ParticleSystemRender::RenderGrass(
     const GrassClump& grassClump,
     Shader& shader,
     const glm::mat4& view,
-    const glm::mat4& projection)
+    const glm::mat4& projection,
+    const Terrain* terrain)
 {
     // These original shared meshes are still owned by BoxEngine.
     // The new per-variety meshes below are used for scattered grass.
@@ -485,6 +495,326 @@ void ParticleSystemRender::RenderGrass(
             }
         }
     }
+
+
+    // =====================================================
+    // TERRAIN SURFACE SCATTER MODIFIERS
+    // =====================================================
+
+    if (terrain)
+    {
+        const auto& terrainModifiers =
+            terrain->GetModifiers();
+
+        std::size_t totalCells = 0;
+        std::size_t scatterModifierCount = 0;
+        std::size_t enabledGrassEntries = 0;
+
+        for (const ModifierData& modifier : terrainModifiers)
+        {
+            if (modifier.type != ModifierType::Scatter ||
+                !modifier.modEnabled)
+            {
+                continue;
+            }
+
+            ++scatterModifierCount;
+
+            const ParticleScatterData& scatter =
+                modifier.scatter;
+
+            totalCells += scatter.terrainCells.size();
+
+            for (const ScatterEntry& entry : scatter.entries)
+            {
+                if (entry.enabled &&
+                    entry.type == ParticleScatterType::Grass)
+                {
+                    ++enabledGrassEntries;
+                }
+            }
+        }
+
+        // Temporary diagnostic.
+        // Log only when the modifier count changes.
+        static std::size_t lastReportedCount =
+            static_cast<std::size_t>(-1);
+
+        if (lastReportedCount != terrainModifiers.size())
+        {
+            BOX_LOG_INFO(
+                "Terrain Surface Scatter: "
+                << scatterModifierCount
+                << " enabled modifiers, "
+                << totalCells
+                << " saved cells, "
+                << enabledGrassEntries
+                << " enabled grass entries"
+            );
+
+            lastReportedCount = terrainModifiers.size();
+        }
+    }
+
+    // =====================================================
+    // END TERRAIN SURFACE SCATTER DIAGNOSTIC
+    // =====================================================
+
+
+    // =====================================================
+    // TERRAIN GRASS INSTANCING
+    // =====================================================
+
+    if (terrain)
+    {
+        const auto& terrainModifiers = terrain->GetModifiers();
+
+        for (std::size_t modifierIndex = 0;
+            modifierIndex < terrainModifiers.size();
+            ++modifierIndex)
+        {
+            const ModifierData& modifier =
+                terrainModifiers[modifierIndex];
+
+            if (modifier.type != ModifierType::Scatter ||
+                !modifier.modEnabled)
+                continue;
+
+            const ParticleScatterData& scatter =
+                modifier.scatter;
+
+            if (scatter.terrainCells.empty())
+                continue;
+
+            for (std::size_t entryIndex = 0;
+                entryIndex < scatter.entries.size();
+                ++entryIndex)
+            {
+                const ScatterEntry& entry =
+                    scatter.entries[entryIndex];
+
+                if (!entry.enabled ||
+                    entry.type != ParticleScatterType::Grass)
+                    continue;
+
+                // -1 identifies terrain rather than an entity.
+                const GrassKey key{
+                    -1, modifierIndex, entryIndex
+                };
+
+                GrassVariant& variant = m_grassVariants[key];
+                activeKeys.insert(key);
+
+                // =========================================
+                // REUSE EXISTING GRASS BLADE GEOMETRY
+                // =========================================
+
+                const std::array<float, 4> shape = {
+                    entry.bladeCurvature,
+                    entry.bladeConcavity,
+                    entry.bladeBreakPosition,
+                    entry.bladeBreakAngle
+                };
+
+                if (!variant.geometryReady ||
+                    variant.shape != shape)
+                {
+                    if (!variant.normal)
+                        variant.normal =
+                        std::make_unique<GrassBlade>();
+
+                    if (!variant.broken)
+                        variant.broken =
+                        std::make_unique<GrassBlade>();
+
+                    variant.normal->SetSize(0.01f, 0.20f);
+                    variant.normal->SetCurvature(shape[0]);
+                    variant.normal->SetConcavity(shape[1]);
+
+                    variant.broken->SetSize(0.01f, 0.20f);
+                    variant.broken->SetCurvature(shape[0]);
+                    variant.broken->SetConcavity(shape[1]);
+                    variant.broken->SetBreakPosition(shape[2]);
+                    variant.broken->SetBreakAngle(shape[3]);
+
+                    const bool normalOK =
+                        variant.normal->CreateGrassBlade();
+
+                    const bool brokenOK =
+                        variant.broken->CreateBrokenGrassBlade();
+
+                    variant.geometryReady =
+                        normalOK && brokenOK;
+
+                    if (!variant.geometryReady)
+                        continue;
+
+                    variant.shape = shape;
+                    variant.forceUpload = true;
+                }
+
+                // =========================================
+                // GENERATE TERRAIN SCATTER POSITIONS
+                // =========================================
+
+                // Initial test: limit density to 5 per cell.
+                const int pointsPerCell = std::clamp(
+                    static_cast<int>(entry.density),
+                    0, 5
+                );
+
+                if (pointsPerCell <= 0)
+                    continue;
+
+                std::uint32_t seed = scatter.seed;
+
+                auto MixSeed = [&seed](std::uint32_t value)
+                {
+                    seed ^= value + 0x9e3779b9u +
+                        (seed << 6) + (seed >> 2);
+                };
+
+                MixSeed(static_cast<std::uint32_t>(modifierIndex));
+                MixSeed(static_cast<std::uint32_t>(entryIndex));
+                MixSeed(entry.seedOffset);
+
+                const auto points =
+                    ParticleScatter::GenerateOnTerrain(
+                        *terrain,
+                        scatter.terrainCells,
+                        pointsPerCell,
+                        seed
+                    );
+
+                std::mt19937 random(seed ^ 0xA511E9B3u);
+
+                const float minScale =
+                    std::max(0.01f, entry.minScale);
+
+                const float maxScale =
+                    std::max(minScale, entry.maxScale);
+
+                std::uniform_real_distribution<float>
+                    randomScale(minScale, maxScale);
+
+                const float minRotation =
+                    std::clamp(entry.minRotation, 0.0f, 360.0f);
+
+                const float maxRotation =
+                    std::clamp(entry.maxRotation,
+                        minRotation, 360.0f);
+
+                std::uniform_real_distribution<float>
+                    randomRotation(minRotation, maxRotation);
+
+                // =========================================
+                // USE EXISTING GRASS CLUMP SETTINGS
+                // =========================================
+
+                GrassClumpSettings settings;
+
+                settings.bladeCount = entry.bladeCount;
+                settings.spread = entry.bladeSpread;
+                settings.minHeight = entry.minBladeHeight;
+                settings.maxHeight = entry.maxBladeHeight;
+                settings.minWidth = entry.minBladeWidth;
+                settings.maxWidth = entry.maxBladeWidth;
+                settings.minTilt = entry.minBladeTilt;
+                settings.maxTilt = entry.maxBladeTilt;
+                settings.brokenBladePercentage =
+                    entry.brokenBladePercentage;
+
+                // =========================================
+                // BUILD GRASS CLUMPS
+                // =========================================
+
+                for (std::size_t pointIndex = 0;
+                    pointIndex < points.size();
+                    ++pointIndex)
+                {
+                    const ScatterPoint& point =
+                        points[pointIndex];
+
+                    // Terrain points are already WORLD space.
+                    const glm::vec3 worldPosition =
+                        point.position;
+
+                    const glm::vec3 worldNormal =
+                        glm::normalize(point.normal);
+
+                    // Respect the modifier's slope setting.
+                    const float slope =
+                        glm::degrees(std::acos(
+                            glm::clamp(worldNormal.y,
+                                -1.0f, 1.0f)
+                        ));
+
+                    if (slope > scatter.maxSlope)
+                        continue;
+
+                    const glm::vec3 up(0.0f, 1.0f, 0.0f);
+
+                    const glm::quat verticalRotation(
+                        1.0f, 0.0f, 0.0f, 0.0f
+                    );
+
+                    const glm::quat surfaceRotation =
+                        glm::rotation(up, worldNormal);
+
+                    const glm::quat finalRotation =
+                        glm::normalize(glm::slerp(
+                            verticalRotation,
+                            surfaceRotation,
+                            std::clamp(
+                                entry.surfaceAlignment,
+                                0.0f, 1.0f
+                            )
+                        ));
+
+                    glm::mat4 model(1.0f);
+
+                    model = glm::translate(
+                        model, worldPosition
+                    );
+
+                    model *= glm::mat4_cast(finalRotation);
+
+                    model = glm::rotate(
+                        model,
+                        glm::radians(randomRotation(random)),
+                        up
+                    );
+
+                    model = glm::scale(
+                        model,
+                        glm::vec3(randomScale(random))
+                    );
+
+                    std::uint32_t clumpSeed = seed;
+
+                    clumpSeed ^=
+                        static_cast<std::uint32_t>(pointIndex)
+                        + 0x9e3779b9u
+                        + (clumpSeed << 6)
+                        + (clumpSeed >> 2);
+
+                    // Existing grass GPU instance pipeline.
+                    grassClump.AppendMixedInstanceMatrices(
+                        model,
+                        settings,
+                        clumpSeed,
+                        variant.pendingNormal,
+                        variant.pendingBroken
+                    );
+                }
+            }
+        }
+    }
+
+    // =====================================================
+    // END TERRAIN GRASS INSTANCING
+    // =====================================================
+
 
 
     // Upload only changed instance lists, then draw each shape batch.

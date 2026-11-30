@@ -6,6 +6,7 @@
 #include <cstdint>
 
 class MeshEditing;
+class Terrain;
 
 // A generated point on the surface of a mesh
 struct ScatterPoint
@@ -25,6 +26,24 @@ public:
         const MeshEditing& mesh,
         std::size_t faceIndex,
         int count,
+        std::uint32_t seed
+    );
+
+    // ============================================
+    // TERRAIN SURFACE SCATTER
+    // ============================================
+
+    // Generate scatter points on selected terrain cells.
+    // Returned positions are in WORLD space.
+   /* static std::vector<ScatterPoint> GenerateOnTerrain(
+        const Terrain& terrain,
+        int pointsPerCell,
+        std::uint32_t seed);*/
+
+    static std::vector<ScatterPoint> GenerateOnTerrain(
+        const Terrain& terrain,
+        const std::vector<glm::ivec2>& cells,
+        int pointsPerCell,
         std::uint32_t seed
     );
 

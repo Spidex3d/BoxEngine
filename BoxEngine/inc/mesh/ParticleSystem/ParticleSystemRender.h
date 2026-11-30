@@ -17,6 +17,7 @@
 class Entity;
 class Shader;
 class GrassClump;
+class Terrain;
 
 // Each scatter entry owns its own two grass meshes and GPU instance buffers.
 class ParticleSystemRender
@@ -26,6 +27,7 @@ public:
     ~ParticleSystemRender() = default;
 
     // Existing interface retained: BoxEngine call does not change.
+    
     void RenderGrass(
         const std::vector<std::unique_ptr<Entity>>& entities,
         GrassBlade& grassBlade,
@@ -33,8 +35,17 @@ public:
         const GrassClump& grassClump,
         Shader& shader,
         const glm::mat4& view,
-        const glm::mat4& projection
-    );
+        const glm::mat4& projection,
+        const Terrain* terrain);
+    
+    /*void RenderGrass(
+        const std::vector<std::unique_ptr<Entity>>& entities,
+        GrassBlade& grassBlade,
+        GrassBlade& brokenGrassBlade,
+        const GrassClump& grassClump,
+        Shader& shader,
+        const glm::mat4& view,
+        const glm::mat4& projection);*/
 
     void ClearGrassCache();
 

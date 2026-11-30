@@ -3,6 +3,7 @@
 #include <vector>
 #include <string>
 #include <cstdint>
+#include <glm/glm.hpp>
 // used to define the type of modifier and its parameters
 // this will let know which modifier is being used so we can display the correct UI and apply the correct logic to the mesh data
 
@@ -126,6 +127,14 @@ struct ParticleScatterData
 
     // Selected faces shared by all entries
     std::vector<std::size_t> faceIndices;
+
+    // ============================================
+    // TERRAIN SURFACE SCATTER
+    // ============================================
+
+    // Selected terrain cells belonging to this modifier.
+    // Each glm::ivec2 stores a grid X and Z coordinate.
+    std::vector<glm::ivec2> terrainCells;
 
     // Maximum permitted surface slope
     float maxSlope = 45.0f;

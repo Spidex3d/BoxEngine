@@ -9,7 +9,7 @@
 #include <FileDialog.h>
 #include <filesystem>
 
-
+#include <mesh/ParticleSystem/ParticleScatter.h>
 
 EcosystemPanel::~EcosystemPanel() = default;
 
@@ -690,6 +690,51 @@ EcoSystemAction EcosystemPanel::TerrainTab(BoxEngine& engine)
             TerrainBrushType::ScatterSelect
         );
     }
+
+	// =================================================
+    // Test Terrain Scatter
+	// =================================================
+
+    if (engine.HasTerrain())
+    {
+        if (ImGui::Button("Test Terrain Scatter"))
+        {
+            const auto points =
+                ParticleScatter::GenerateOnTerrain(
+                    engine.GetTerrain(),
+                    {},
+                    5,
+                    12345
+                );
+
+            BOX_LOG_INFO(
+                "Terrain scatter generated "
+                << points.size()
+                << " points"
+            );
+        }
+    }
+
+	ImGui::SameLine();
+    if (engine.HasTerrain())
+    {
+        if (ImGui::Button("Add Terrain Scatter Modifier"))
+        {
+            if (engine.AddTerrainScatterModifier())
+            {
+                // Clear the temporary brush selection.
+                engine.GetTerrain().ClearScatterSelection();
+            }
+        }
+
+        ImGui::Text(
+            "Terrain Modifiers: %zu",
+            engine.GetTerrain().GetModifiers().size()
+        );
+    }
+
+
+
 
     ImGui::EndDisabled();
 

@@ -150,6 +150,9 @@ public:
 
 	// Load Terrain from a heightmap image file
     bool CreateTerrain();
+    // Create a Surface Scatter modifier from
+    // the currently selected terrain cells.
+    bool AddTerrainScatterModifier();
 
     void UpdateTerrainBrush(const glm::vec3& position, float radius);
 

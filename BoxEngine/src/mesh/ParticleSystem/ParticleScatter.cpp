@@ -3,6 +3,8 @@
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <rendering/Terrain.h>
+#include <array>
 
 #include <map>
 #include <utility>
@@ -203,6 +205,162 @@ ParticleScatter::GenerateOnFace(
     return points;
 }
 
+
+// =====================================================
+// GENERATE SCATTER POINTS ON TERRAIN CELLS
+// =====================================================
+
+std::vector<ScatterPoint> ParticleScatter::GenerateOnTerrain(const Terrain& terrain, const std::vector<glm::ivec2>& cells,
+    int pointsPerCell, std::uint32_t seed)
+{
+    std::vector<ScatterPoint> points;
+
+    //const auto& selectedCells = terrain.GetSelectedScatterCells();
+
+    const auto& selectedCells = cells;
+
+    if (selectedCells.empty() || pointsPerCell <= 0)
+        return points;
+
+    points.reserve(
+        selectedCells.size() *
+        static_cast<std::size_t>(pointsPerCell)
+    );
+
+    std::uniform_real_distribution<float>
+        random01(0.0f, 1.0f);
+
+    // ============================================
+    // PROCESS EACH SELECTED TERRAIN CELL
+    // ============================================
+
+    for (const glm::ivec2& cell : selectedCells)
+    {
+        std::array<glm::vec3, 4> corners;
+
+        if (!terrain.GetScatterCellCorners(
+            cell.x, cell.y, corners))
+        {
+            continue;
+        }
+
+        // A stable random seed for this cell.
+        // Selection order won't affect placement.
+        std::uint32_t cellSeed = seed;
+
+        cellSeed ^= static_cast<std::uint32_t>(cell.x)
+            + 0x9e3779b9u
+            + (cellSeed << 6)
+            + (cellSeed >> 2);
+
+        cellSeed ^= static_cast<std::uint32_t>(cell.y)
+            + 0x9e3779b9u
+            + (cellSeed << 6)
+            + (cellSeed >> 2);
+
+        std::mt19937 random(cellSeed);
+
+        // ========================================
+        // GENERATE RANDOM POSITIONS
+        // ========================================
+
+        for (int i = 0; i < pointsPerCell; ++i)
+        {
+            const float u = random01(random);
+            const float v = random01(random);
+
+            const float worldX =
+                glm::mix(corners[0].x, corners[1].x, u);
+
+            const float worldZ =
+                glm::mix(corners[0].z, corners[3].z, v);
+
+            float height = 0.0f;
+
+            if (!terrain.GetHeightAtWorldPosition(
+                worldX, worldZ, height))
+            {
+                continue;
+            }
+
+            ScatterPoint point;
+
+            point.position = glm::vec3(
+                worldX,
+                height,
+                worldZ
+            );
+
+            // ========================================
+            // ESTIMATE TERRAIN SURFACE NORMAL
+            // ========================================
+
+            constexpr float sampleDistance = 0.1f;
+
+            float heightLeft = height;
+            float heightRight = height;
+            float heightDown = height;
+            float heightUp = height;
+
+            const bool hasLeft =
+                terrain.GetHeightAtWorldPosition(
+                    worldX - sampleDistance,
+                    worldZ,
+                    heightLeft
+                );
+
+            const bool hasRight =
+                terrain.GetHeightAtWorldPosition(
+                    worldX + sampleDistance,
+                    worldZ,
+                    heightRight
+                );
+
+            const bool hasDown =
+                terrain.GetHeightAtWorldPosition(
+                    worldX,
+                    worldZ - sampleDistance,
+                    heightDown
+                );
+
+            const bool hasUp =
+                terrain.GetHeightAtWorldPosition(
+                    worldX,
+                    worldZ + sampleDistance,
+                    heightUp
+                );
+
+            float slopeX = 0.0f;
+            float slopeZ = 0.0f;
+
+            if (hasLeft && hasRight)
+                slopeX = (heightRight - heightLeft) /
+                (2.0f * sampleDistance);
+            else if (hasRight)
+                slopeX = (heightRight - height) / sampleDistance;
+            else if (hasLeft)
+                slopeX = (height - heightLeft) / sampleDistance;
+
+            if (hasDown && hasUp)
+                slopeZ = (heightUp - heightDown) /
+                (2.0f * sampleDistance);
+            else if (hasUp)
+                slopeZ = (heightUp - height) / sampleDistance;
+            else if (hasDown)
+                slopeZ = (height - heightDown) / sampleDistance;
+
+            point.normal = glm::normalize(
+                glm::vec3(-slopeX, 1.0f, -slopeZ)
+            );
+
+            points.push_back(point);
+        }
+    }
+
+    return points;
+}
+
+
 // =====================================================
 // PARTICLE SCATTER CACHE
 // =====================================================
@@ -253,6 +411,7 @@ namespace
 // =====================================================
 // ORIGINAL CACHE FUNCTION
 // =====================================================
+
 
 const std::vector<ScatterPoint>&
 ParticleScatter::GetCachedOnFace(
