@@ -1,0 +1,355 @@
+# BoxEditor Scene
+version 0 3
+
+skybox
+enabled 0
+texture_path ""
+endskybox
+
+entities 3
+
+entity
+id 2
+name Wall_04
+primitive 0
+visible 1
+position -1.070000 0.500000 0.700000
+rotation 0.000000 156.800003 0.000000
+scale 0.100000 2.000000 2.000000
+shading 0
+vertices 24
+v -0.500000 -0.500000 0.500000
+v 0.500000 -0.500000 0.500000
+v 0.500000 0.500000 0.500000
+v -0.500000 0.500000 0.500000
+v -0.500000 -0.500000 -0.500000
+v 0.500000 -0.500000 -0.500000
+v 0.500000 0.500000 -0.500000
+v -0.500000 0.500000 -0.500000
+v -0.500000 0.540000 0.500000
+v 1.090000 0.540000 0.500000
+v 1.090000 0.540000 -0.500000
+v -0.500000 0.540000 -0.500000
+v 0.500000 0.000000 0.500000
+v -0.500000 0.000000 0.500000
+v -0.500000 0.000000 -0.500000
+v 0.500000 0.000000 -0.500000
+v 0.500000 -0.500000 0.000000
+v 0.500000 0.000000 0.000000
+v 0.500000 0.500000 0.000000
+v 1.090000 0.540000 0.000000
+v -0.500000 0.540000 0.000000
+v -0.500000 0.500000 0.000000
+v -0.500000 0.000000 0.000000
+v -0.500000 -0.500000 0.000000
+faces 22
+f 4 1 12 13 0 m 0
+f 4 4 14 15 5 m 0
+f 4 13 22 23 0 m 5
+f 4 1 16 17 12 m 2
+f 4 9 19 20 8 m 0
+f 4 0 23 16 1 m 0
+f 4 3 2 9 8 m 0
+f 4 2 18 19 9 m 1
+f 4 6 7 11 10 m 0
+f 4 8 20 21 3 m 4
+f 4 12 2 3 13 m 0
+f 4 3 21 22 13 m 5
+f 4 14 7 6 15 m 0
+f 4 12 17 18 2 m 2
+f 4 16 5 15 17 m 2
+f 4 17 15 6 18 m 2
+f 4 18 6 10 19 m 1
+f 4 19 10 11 20 m 0
+f 4 20 11 7 21 m 4
+f 4 21 7 14 22 m 5
+f 4 22 14 4 23 m 5
+f 4 23 4 5 16 m 0
+loose_edges 0
+materials 6
+material 0
+material_name Default
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  0
+base_texture 
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 1
+material_name plinth
+material_type 0
+base_color 0.958549 0.842748 0.064566 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  0
+base_texture 
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 2
+material_name Wall
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn White Wall with Orange Groove.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 3
+material_name S-007
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn White Wall with Orange Groove_s-007_rotated.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 4
+material_name Black
+material_type 0
+base_color 0.000000 0.000000 0.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  0
+base_texture 
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 5
+material_name front
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn Sci-Fi Industrial Wall Panels.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+scatter_modifiers 0
+endentity
+
+entity
+id 3
+name Ceiling
+primitive 0
+visible 1
+position 0.950000 1.630000 -2.660000
+rotation 0.000000 0.000000 0.000000
+scale 2.000000 0.100000 2.000000
+shading 0
+vertices 8
+v -0.500000 -0.500000 0.500000
+v 0.500000 -0.500000 0.500000
+v 0.500000 0.500000 0.500000
+v -0.500000 0.500000 0.500000
+v -0.500000 -0.500000 -0.500000
+v 0.500000 -0.500000 -0.500000
+v 0.500000 0.500000 -0.500000
+v -0.500000 0.500000 -0.500000
+faces 6
+f 4 0 1 2 3 m 0
+f 4 5 4 7 6 m 0
+f 4 4 0 3 7 m 0
+f 4 1 5 6 2 m 0
+f 4 3 2 6 7 m 0
+f 4 4 5 1 0 m 0
+loose_edges 0
+materials 1
+material 0
+material_name Default
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn ceiling.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+scatter_modifiers 0
+endentity
+
+entity
+id 4
+name Back_Wall_01
+primitive 0
+visible 1
+position 0.000000 0.500000 -1.000000
+rotation 0.000000 -90.000000 0.000000
+scale 0.100000 2.000000 2.000000
+shading 0
+vertices 26
+v -0.500000 -0.500000 0.500000
+v 0.500000 -0.500000 0.500000
+v 0.500000 0.500000 0.500000
+v -0.500000 0.500000 0.500000
+v -0.500000 -0.500000 -0.500000
+v 0.500000 -0.500000 -0.500000
+v 0.500000 0.500000 -0.500000
+v -0.500000 0.500000 -0.500000
+v 0.500000 0.500000 0.000000
+v 0.500000 -0.500000 0.000000
+v -0.500000 -0.500000 0.000000
+v -0.500000 0.500000 0.000000
+v 0.500000 0.000000 0.500000
+v -0.500000 0.000000 0.500000
+v -0.500000 0.000000 0.000000
+v -0.500000 0.000000 -0.500000
+v 0.500000 0.000000 -0.500000
+v 0.500000 0.000000 0.000000
+v -0.500000 0.540000 0.000000
+v -0.500000 0.540000 0.500000
+v 0.500000 0.540000 0.500000
+v 0.500000 0.540000 0.000000
+v -0.500000 0.540000 -0.500000
+v -0.500000 0.540000 0.000000
+v 0.500000 0.540000 0.000000
+v 0.500000 0.540000 -0.500000
+faces 24
+f 4 1 12 13 0 m 2
+f 4 4 15 16 5 m 2
+f 4 10 14 15 4 m 3
+f 4 5 16 17 9 m 1
+f 4 22 23 24 25 m 2
+f 4 5 9 10 4 m 0
+f 4 9 17 12 1 m 1
+f 4 9 1 0 10 m 0
+f 4 0 13 14 10 m 3
+f 4 18 19 20 21 m 2
+f 4 12 2 3 13 m 2
+f 4 13 3 11 14 m 3
+f 4 14 11 7 15 m 3
+f 4 15 7 6 16 m 2
+f 4 16 6 8 17 m 1
+f 4 17 8 2 12 m 1
+f 4 11 3 19 18 m 0
+f 4 3 2 20 19 m 0
+f 4 2 8 21 20 m 0
+f 4 8 11 18 21 m 0
+f 4 7 11 23 22 m 0
+f 4 11 8 24 23 m 0
+f 4 8 6 25 24 m 0
+f 4 6 7 22 25 m 0
+loose_edges 0
+materials 4
+material 0
+material_name Default
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  0
+base_texture 
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 1
+material_name Wall
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn White Wall with Orange Groove_rotated.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 2
+material_name Edges
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn White Wall with Orange Groove_End.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+material 3
+material_name Back
+material_type 0
+base_color 1.000000 1.000000 1.000000 1.000000
+metallic 0.000000
+roughness 0.500000
+alpha 1.000000
+emission_color 0.000000 0.000000 0.000000
+emission_strength 0.000000
+transmission 0.000000
+ior 1.500000
+use_base_texture  1
+base_texture C:\Users\marty\Desktop\BoxEditor\BoxEngine\BoxEditor\assets\textures\texture\Worn ceiling.png
+use_normal_texture 0
+normal_texture 
+normal_strength 1.000000
+endmaterial
+scatter_modifiers 0
+endentity
+

@@ -17,8 +17,8 @@ enum class EcoSystemAction
 	AddTrees,
 	JoinTree,
 	AddSky,
-	AddTerrain,
 	AddEnvironment
+	
 
 };
 
