@@ -1455,7 +1455,34 @@ bool BoxEngine::AddEditableCylinder(const glm::vec3& position, int sectors, int 
     return true;
 }
 
-bool BoxEngine::AddEditablePipe(const glm::vec3& position, int sectors, float radius, float height, float wallThickness)
+// =====================================================
+// ADD PIPE - COMPATIBILITY WRAPPER
+// =====================================================
+
+bool BoxEngine::AddEditablePipe(
+    const glm::vec3& position,
+    int sectors,
+    float radius,
+    float height,
+    float wallThickness)
+{
+    PipeSettings settings;
+
+    settings.sectors = sectors;
+    settings.radius = radius;
+    settings.length = height;
+    settings.wallThickness = wallThickness;
+
+    return AddEditablePipe(position, settings);
+}
+
+// =====================================================
+// ADD PROCEDURAL PIPE
+// =====================================================
+
+bool BoxEngine::AddEditablePipe(
+    const glm::vec3& position,
+    const PipeSettings& settings)
 {
     const int entityID = m_nextEntityID++;
 
@@ -1478,13 +1505,11 @@ bool BoxEngine::AddEditablePipe(const glm::vec3& position, int sectors, float ra
 
     pipe->SetPosition(position);
 
-    if (!pipe->CreatePipe(
-        sectors,
-        radius,
-        height,
-        wallThickness))
+    if (!pipe->CreatePipe(settings))
     {
-        BOX_LOG_ERROR("Failed to add editable pipe");
+        BOX_LOG_ERROR(
+            "Failed to add editable pipe"
+        );
 
         return false;
     }
@@ -1500,6 +1525,52 @@ bool BoxEngine::AddEditablePipe(const glm::vec3& position, int sectors, float ra
 
     return true;
 }
+
+//bool BoxEngine::AddEditablePipe(const glm::vec3& position, int sectors, float radius, float height, float wallThickness)
+//{
+//    const int entityID = m_nextEntityID++;
+//
+//    const std::string entityName =
+//        "Pipe " + std::to_string(entityID);
+//
+//    auto pipe = std::make_unique<Entity>(
+//        entityID,
+//        entityName
+//    );
+//
+//    pipe->GetMaterial().SetBaseColorTexture(
+//        m_defaultTexture.GetID(),
+//        m_defaultTexturePath
+//    );
+//
+//    Material& material = pipe->GetMaterial();
+//
+//    material.SetUseBaseColorTexture(true);
+//
+//    pipe->SetPosition(position);
+//
+//    if (!pipe->CreatePipe(
+//        sectors,
+//        radius,
+//        height,
+//        wallThickness))
+//    {
+//        BOX_LOG_ERROR("Failed to add editable pipe");
+//
+//        return false;
+//    }
+//
+//    m_entities.push_back(std::move(pipe));
+//
+//    m_selectedEntityID = entityID;
+//
+//    BOX_LOG_INFO(
+//        "Added editable pipe. Entity count: "
+//        << m_entities.size()
+//    );
+//
+//    return true;
+//}
 
 bool BoxEngine::AddEditablePyramid(const glm::vec3& position)
 {

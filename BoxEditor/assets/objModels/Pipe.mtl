@@ -1,0 +1,18 @@
+# BoxEditor Material File
+
+newmtl Pipe Body
+Kd 1 1 1
+d 1
+
+newmtl Flanges
+Kd 0.0712771 0.141397 0.917098
+d 1
+
+newmtl Pipe Body
+Kd 1 1 1
+d 1
+
+newmtl Flanges
+Kd 0.0353298 0.142339 0.974093
+d 1
+

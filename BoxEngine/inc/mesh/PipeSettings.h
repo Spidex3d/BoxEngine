@@ -1,5 +1,12 @@
 #pragma once
 
+enum class PipeType
+{
+    Straight,
+    Bend45,
+    Bend90
+};
+
 struct PipeSettings
 {
     // =================================================
@@ -25,4 +32,20 @@ struct PipeSettings
     float flangeRadius = 0.21f;
 
     float flangeThickness = 0.05f;
+
+    // =================================================
+    // PIPE TYPE
+    // =================================================
+
+    PipeType type = PipeType::Straight;
+    //PipeType type = PipeType::Bend90;
+    //PipeType type = PipeType::Bend45;
+
+    // =================================================
+    // BEND SETTINGS
+    // =================================================
+
+    float bendRadius = 0.40f;
+
+    int bendSegments = 16;
 };

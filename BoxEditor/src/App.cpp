@@ -1690,17 +1690,14 @@ void App::HandlePanelMakerAction(
     switch (action)
     {
         // ---------------------------------------------
-        // ADD STRAIGHT PIPE
+        // ADD PROCEDURAL PIPE
         // ---------------------------------------------
 
     case PanelMakerAction::AddPipe:
     {
         if (!m_engine->AddEditablePipe(
             glm::vec3(0.0f),
-            m_panelMakerPanel->GetPipeSectors(),
-            m_panelMakerPanel->GetPipeRadius(),
-            m_panelMakerPanel->GetPipeLength(),
-            m_panelMakerPanel->GetPipeWallThickness()
+            m_panelMakerPanel->GetPipeSettings()
         ))
         {
             BOX_LOG_ERROR(
@@ -1717,6 +1714,44 @@ void App::HandlePanelMakerAction(
         break;
     }
 
+    // =================================================
+// REGENERATE SELECTED PIPE
+// =================================================
+
+    case PanelMakerAction::RegeneratePipe:
+    {
+        Entity* pipe =
+            m_engine->GetSelectedEntity();
+
+        if (!pipe)
+        {
+            break;
+        }
+
+        if (pipe->GetPrimitiveType() !=
+            EntityPrimitiveType::Pipe)
+        {
+            break;
+        }
+
+        if (!pipe->RegeneratePipe(
+            m_panelMakerPanel->GetPipeSettings()))
+        {
+            BOX_LOG_ERROR(
+                "Failed to regenerate selected pipe"
+            );
+
+            break;
+        }
+
+        BOX_LOG_INFO(
+            "Successfully regenerated pipe: "
+            << pipe->GetName()
+        );
+
+        break;
+    }
+
     case PanelMakerAction::None:
 
     default:
@@ -1724,7 +1759,6 @@ void App::HandlePanelMakerAction(
         break;
     }
 }
-
 
 
 

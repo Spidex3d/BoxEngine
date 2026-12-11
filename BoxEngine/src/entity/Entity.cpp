@@ -788,20 +788,40 @@ bool Entity::CreateCylinder(int sectors, int stacks, float radius, float height)
     return true;
 }
 
-bool Entity::CreatePipe(int sectors, float radius, float height, float wallThickness)
+bool Entity::CreatePipe(
+    int sectors,
+    float radius,
+    float height,
+    float wallThickness)
+{
+    PipeSettings settings;
+
+    settings.sectors = sectors;
+    settings.radius = radius;
+    settings.length = height;
+    settings.wallThickness = wallThickness;
+
+    return CreatePipe(settings);
+}
+
+// =====================================================
+// CREATE PROCEDURAL PIPE
+// =====================================================
+
+bool Entity::CreatePipe(
+    const PipeSettings& settings)
 {
     Destroy();
 
-    if (!m_editableMesh.CreatePipe(
-        sectors,
-        radius,
-        height,
-        wallThickness))
+    if (!m_editableMesh.CreatePipe(settings))
     {
         return false;
     }
 
     m_primitiveType = EntityPrimitiveType::Pipe;
+
+    // Create the pipe material slots.
+        SetupPipeMaterials();
 
     m_baseEditableMesh = m_editableMesh;
 
@@ -815,19 +835,175 @@ bool Entity::CreatePipe(int sectors, float radius, float height, float wallThick
         return false;
     }
 
-    m_aabbMin = glm::vec3(
-        -radius,
-        -height * 0.5f,
-        -radius
-    );
+    // =================================================
+    // CALCULATE BOUNDING BOX FROM ACTUAL GEOMETRY
+    // =================================================
 
-    m_aabbMax = glm::vec3(
-        radius,
-        height * 0.5f,
-        radius
+    m_aabbMin = m_meshData.vertices[0].position;
+
+    m_aabbMax = m_meshData.vertices[0].position;
+
+    for (const MeshVertex& vertex : m_meshData.vertices)
+    {
+        m_aabbMin = glm::min(
+            m_aabbMin,
+            vertex.position
+        );
+
+        m_aabbMax = glm::max(
+            m_aabbMax,
+            vertex.position
+        );
+    }
+
+    return true;
+}
+
+// =====================================================
+// REGENERATE SELECTED PIPE
+// =====================================================
+
+bool Entity::RegeneratePipe(
+    const PipeSettings& settings)
+{
+    // Make sure this entity is a pipe.
+
+    if (m_primitiveType != EntityPrimitiveType::Pipe)
+    {
+        return false;
+    }
+
+    // Existing modifiers may reference old geometry.
+
+    if (!m_modifiers.empty())
+    {
+        BOX_LOG_WARNING(
+            "Cannot regenerate pipe with active modifiers"
+        );
+
+        return false;
+    }
+
+    // =================================================
+    // REMEMBER CURRENT SHADING MODE
+    // =================================================
+
+    const ShadingMode shadingMode =
+        m_editableMesh.GetShadingMode();
+
+    // =================================================
+    // GENERATE NEW PIPE GEOMETRY
+    // =================================================
+
+    MeshEditing newMesh;
+
+    if (!newMesh.CreatePipe(settings))
+    {
+        BOX_LOG_ERROR(
+            "Failed to regenerate pipe geometry"
+        );
+
+        return false;
+    }
+
+    newMesh.SetShadingMode(shadingMode);
+
+    // Check the new mesh before replacing the old one.
+
+    MeshData testMesh;
+
+    if (!newMesh.BuildRenderMesh(testMesh))
+    {
+        return false;
+    }
+
+    // =================================================
+    // CLEAR OLD MESH SELECTIONS
+    // =================================================
+
+    ClearSelectedVertices();
+
+    ClearSelectedEdges();
+
+    ClearSelectedFace();
+
+    // =================================================
+    // RESET PREVIOUS EDITING OPERATIONS
+    // =================================================
+
+    m_hasLastExtrude = false;
+    m_hasLastInset = false;
+    m_hasLastRoundInset = false;
+    m_hasLastLoopCut = false;
+    m_hasLastBevel = false;
+
+    m_lastOperationType = LastOperationType::None;
+
+    // =================================================
+    // REPLACE EDITABLE GEOMETRY
+    // =================================================
+
+    m_editableMesh = std::move(newMesh);
+
+    // Ensure the required material slots exist.
+    // Existing materials will be retained.
+
+    SetupPipeMaterials();
+
+    // =================================================
+    // REBUILD RENDER MESH AND GPU BUFFERS
+    // =================================================
+
+    if (!RebuildFromEditableMesh())
+    {
+        BOX_LOG_ERROR(
+            "Failed to rebuild regenerated pipe"
+        );
+
+        return false;
+    }
+
+    BOX_LOG_INFO(
+        "Regenerated pipe: " << m_name
     );
 
     return true;
+}
+
+// =====================================================
+// SETUP PIPE MATERIAL SLOTS
+// =====================================================
+
+void Entity::SetupPipeMaterials()
+{
+    // =================================================
+    // MATERIAL SLOT 0 - PIPE BODY
+    // =================================================
+
+    if (GetMaterialSlotCount() == 0)
+    {
+        AddMaterialSlot();
+    }
+
+    GetMaterialSlot(0).SetName("Pipe Body");
+
+    // =================================================
+    // MATERIAL SLOT 1 - FLANGES
+    // =================================================
+
+    if (GetMaterialSlotCount() < 2)
+    {
+        const std::size_t flangeSlot =
+            AddMaterialSlot();
+
+        GetMaterialSlot(flangeSlot).SetName(
+            "Flanges"
+        );
+
+        BOX_LOG_INFO(
+            "Created pipe flange material slot"
+        );
+    }
 }
 
 bool Entity::UpdateCylinder()

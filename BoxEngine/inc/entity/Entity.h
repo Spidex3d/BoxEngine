@@ -61,7 +61,12 @@ public:
     bool CreateSphere(int sectors = 32, int stacks = 16);
 	// bool CreateIcoSphere(int recursionLevel = 2);
 	bool CreateCylinder(int sectors = 32, int stacks = 1, float radius = 0.5f, float height = 1.0f); // follow to boxengine.h line 65
+	// pipe creation functions
     bool CreatePipe(int sectors = 32, float radius = 0.15f, float height = 2.0f, float wallThickness = 0.02f);
+    bool CreatePipe(const PipeSettings& settings);
+    bool RegeneratePipe(const PipeSettings& settings);
+    void SetupPipeMaterials();
+
 	// bool CreateCone(int sectors = 32, float radius = 0.5f, float height = 1.0f);
 	// bool CreateTorus(int sides = 16, int rings = 32, float innerRadius = 0.2f, float outerRadius = 0.5f);
      bool CreatePyramid();

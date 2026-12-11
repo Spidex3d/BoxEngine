@@ -5,6 +5,8 @@
 #include "MeshData.h"
 #include <cstdint>
 
+#include "PipeSettings.h"
+
 // this will be dedicated to editing of the mesh data, such as adding vertices, edges, faces, and other mesh editing operations.
 struct EditVertex
 {
@@ -61,7 +63,11 @@ public:
 	bool CreateIcoSphere(int recursionLevel = 2);
 	bool CreateCapsule(int sectors = 32, int stacks = 8, float radius = 0.5f, float height = 2.0f); // use for player capsule
     bool CreateCylinder(int sectors = 32, int stacks = 1, float radius = 0.5f, float height = 1.0f);
+	// ----------------------------------------- Pipes -----------------------------------------
     bool CreatePipe(int sectors = 32, float radius = 0.15f, float height = 2.0f, float wallThickness = 0.02f);
+    bool CreatePipe(const PipeSettings& settings);
+    bool CreatePipeBend(const PipeSettings& settings);
+
 	bool CreateCone(int sectors = 32, float radius = 0.5f, float height = 1.0f, int stacks = 4);
 	bool CreateTorus(int sides = 16, int rings = 32, float innerRadius = 0.2f, float outerRadius = 0.5f);
 

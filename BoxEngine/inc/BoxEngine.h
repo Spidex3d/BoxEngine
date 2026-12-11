@@ -94,7 +94,10 @@ public:
     
     bool AddEditablePipe(const glm::vec3& position = glm::vec3(0.0f), int sectors = 32, float radius = 0.15f, float height = 2.0f,
         float wallThickness = 0.02f);
-    
+    bool AddEditablePipe(const glm::vec3& position, const PipeSettings& settings
+    );
+
+
     // -----------------------------------------------------------------
 	// ------------------------- JoinEntities -------------------------
 	//  -----------------------------------------------------------------

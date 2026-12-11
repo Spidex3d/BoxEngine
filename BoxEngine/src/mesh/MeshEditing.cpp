@@ -2191,8 +2191,61 @@ bool MeshEditing::CreateCylinder(int sectors, int stacks, float radius, float he
 // CREATE STRAIGHT HOLLOW PIPE
 // =====================================================
 
-bool MeshEditing::CreatePipe(int sectors, float radius, float height, float wallThickness)
+bool MeshEditing::CreatePipe(
+    int sectors,
+    float radius,
+    float height,
+    float wallThickness)
 {
+    PipeSettings settings;
+
+    settings.sectors = sectors;
+    settings.radius = radius;
+    settings.length = height;
+    settings.wallThickness = wallThickness;
+
+    return CreatePipe(settings);
+}
+
+// =====================================================
+// CREATE PROCEDURAL PIPE WITH OPTIONAL FLANGES
+// =====================================================
+
+bool MeshEditing::CreatePipe(const PipeSettings& settings)
+{
+    // Redirect curved pipes to the bend generator.
+
+    if (settings.type != PipeType::Straight)
+    {
+        return CreatePipeBend(settings);
+    }
+
+    const int sectors =
+        std::clamp(settings.sectors, 3, 128);
+
+    const float radius = settings.radius;
+
+    const float height = settings.length;
+
+    const float wallThickness =
+        settings.wallThickness;
+
+    const float flangeRadius =
+        settings.flangeRadius;
+
+    const float flangeThickness =
+        settings.flangeThickness;
+
+    const bool topFlange =
+        settings.topFlange;
+
+    const bool bottomFlange =
+        settings.bottomFlange;
+
+    // =================================================
+    // VALIDATE PIPE DIMENSIONS
+    // =================================================
+
     if (!std::isfinite(radius) ||
         !std::isfinite(height) ||
         !std::isfinite(wallThickness) ||
@@ -2202,162 +2255,323 @@ bool MeshEditing::CreatePipe(int sectors, float radius, float height, float wall
         wallThickness >= radius)
     {
         BOX_LOG_ERROR(
-            "MeshEditing::CreatePipe: Invalid dimensions"
+            "CreatePipe: Invalid pipe dimensions"
         );
 
         return false;
+    }
+
+    // =================================================
+    // VALIDATE FLANGE DIMENSIONS
+    // =================================================
+
+    if (topFlange || bottomFlange)
+    {
+        const int flangeCount =
+            static_cast<int>(topFlange) +
+            static_cast<int>(bottomFlange);
+
+        if (!std::isfinite(flangeRadius) ||
+            !std::isfinite(flangeThickness) ||
+            flangeRadius <= radius ||
+            flangeThickness <= 0.0f ||
+            flangeThickness * flangeCount >= height)
+        {
+            BOX_LOG_ERROR(
+                "CreatePipe: Invalid flange dimensions"
+            );
+
+            return false;
+        }
     }
 
     Clear();
 
     m_shadingMode = ShadingMode::Flat;
 
-    if (sectors < 3)
-        sectors = 3;
+    const float halfHeight =
+        height * 0.5f;
 
-    const float halfHeight = height * 0.5f;
-    const float innerRadius = radius - wallThickness;
+    const float innerRadius =
+        radius - wallThickness;
+
+    const float uvRadius =
+        (topFlange || bottomFlange)
+        ? flangeRadius
+        : radius;
 
     // =================================================
-    // CREATE FOUR RINGS
+    // PIPE CROSS-SECTION PROFILE
     // =================================================
 
-    auto CreateRing = [&](float ringRadius, float y)
+    struct PipeProfilePoint
     {
-        const std::size_t startIndex = m_vertices.size();
+        float radius;
+        float y;
+    };
+
+    std::vector<PipeProfilePoint> profile;
+
+    // Start at the bottom of the inner wall.
+
+    profile.push_back(
+        { innerRadius, -halfHeight }
+    );
+
+    // =================================================
+    // BOTTOM FLANGE
+    // =================================================
+
+    if (bottomFlange)
+    {
+        profile.push_back(
+            { flangeRadius, -halfHeight }
+        );
+
+        profile.push_back(
+            {
+                flangeRadius,
+                -halfHeight + flangeThickness
+            }
+        );
+
+        profile.push_back(
+            {
+                radius,
+                -halfHeight + flangeThickness
+            }
+        );
+    }
+    else
+    {
+        profile.push_back(
+            { radius, -halfHeight }
+        );
+    }
+
+    // =================================================
+    // TOP FLANGE
+    // =================================================
+
+    if (topFlange)
+    {
+        profile.push_back(
+            {
+                radius,
+                halfHeight - flangeThickness
+            }
+        );
+
+        profile.push_back(
+            {
+                flangeRadius,
+                halfHeight - flangeThickness
+            }
+        );
+
+        profile.push_back(
+            { flangeRadius, halfHeight }
+        );
+    }
+    else
+    {
+        profile.push_back(
+            { radius, halfHeight }
+        );
+    }
+
+    // Finish at the top of the inner wall.
+
+    profile.push_back(
+        { innerRadius, halfHeight }
+    );
+
+    // =================================================
+    // CREATE ALL VERTEX RINGS
+    // =================================================
+
+    std::vector<std::size_t> rings;
+
+    rings.reserve(profile.size());
+
+    for (const PipeProfilePoint& point : profile)
+    {
+        rings.push_back(m_vertices.size());
 
         for (int i = 0; i < sectors; ++i)
         {
             const float angle =
-                static_cast<float>(i) * 2.0f * pi /
+                static_cast<float>(i) *
+                2.0f * pi /
                 static_cast<float>(sectors);
 
             AddVertex(
                 glm::vec3(
-                    std::cos(angle) * ringRadius,
-                    y,
-                    std::sin(angle) * ringRadius
+                    std::cos(angle) * point.radius,
+                    point.y,
+                    std::sin(angle) * point.radius
                 )
             );
         }
-
-        return startIndex;
-    };
-
-    const std::size_t outerBottom =
-        CreateRing(radius, -halfHeight);
-
-    const std::size_t outerTop =
-        CreateRing(radius, halfHeight);
-
-    const std::size_t innerBottom =
-        CreateRing(innerRadius, -halfHeight);
-
-    const std::size_t innerTop =
-        CreateRing(innerRadius, halfHeight);
+    }
 
     // =================================================
-    // CREATE QUAD FACES WITH UV COORDINATES
+    // CONNECT ALL RINGS
     // =================================================
 
-    for (int i = 0; i < sectors; ++i)
+    for (std::size_t ring = 0;
+        ring < rings.size();
+        ++ring)
     {
-        const int next = (i + 1) % sectors;
+        const std::size_t nextRing =
+            (ring + 1) % rings.size();
 
-        const float u0 =
-            static_cast<float>(i) / sectors;
+        const PipeProfilePoint& pointA =
+            profile[ring];
 
-        const float u1 =
-            static_cast<float>(i + 1) / sectors;
+        const PipeProfilePoint& pointB =
+            profile[nextRing];
 
-        // Outer wall vertices
-        const std::size_t ob0 = outerBottom + i;
-        const std::size_t ob1 = outerBottom + next;
+        // =================================================
+        // DETERMINE FLANGE MATERIAL
+        // =================================================
 
-        const std::size_t ot0 = outerTop + i;
-        const std::size_t ot1 = outerTop + next;
+        // The bottom flange consists of the first
+        // three profile sections.
 
-        // Inner wall vertices
-        const std::size_t ib0 = innerBottom + i;
-        const std::size_t ib1 = innerBottom + next;
+        const bool isBottomFlange =
+            bottomFlange &&
+            ring < 3;
 
-        const std::size_t it0 = innerTop + i;
-        const std::size_t it1 = innerTop + next;
+        // The top flange consists of the three sections
+        // immediately before the inner wall.
 
-        // ---------------------------------------------
-        // OUTER WALL
-        // Normals face outwards.
-        // ---------------------------------------------
+        const bool isTopFlange =
+            topFlange &&
+            ring >= rings.size() - 4 &&
+            ring < rings.size() - 1;
 
-        std::size_t faceIndex = AddFace(
-            { ob0, ot0, ot1, ob1 }
-        );
+        // Determine which material slot this surface uses.
 
-        m_faces[faceIndex].uvs =
+        const std::size_t materialIndex =
+            (isBottomFlange || isTopFlange) ? 1 : 0;
+
+
+
+        // Determine the type of surface.
+
+        const bool planarSurface =
+            pointA.y == pointB.y;
+
+        const bool innerSurface =
+            !planarSurface &&
+            pointB.y < pointA.y;
+
+        const bool upwardFacing =
+            pointB.radius < pointA.radius;
+
+        // Vertical texture coordinates.
+
+        const float v0 =
+            (pointA.y + halfHeight) / height;
+
+        const float v1 =
+            (pointB.y + halfHeight) / height;
+
+        for (int i = 0; i < sectors; ++i)
         {
-            { 1.0f - u0, 0.0f },
-            { 1.0f - u0, 1.0f },
-            { 1.0f - u1, 1.0f },
-            { 1.0f - u1, 0.0f }
-        };
+            const int next =
+                (i + 1) % sectors;
 
-        // ---------------------------------------------
-        // INNER WALL
-        // Reverse winding so normals face inwards.
-        // ---------------------------------------------
+            const float u0 =
+                static_cast<float>(i) / sectors;
 
-        faceIndex = AddFace(
-            { ib0, ib1, it1, it0 }
-        );
+            const float u1 =
+                static_cast<float>(i + 1) / sectors;
 
-        m_faces[faceIndex].uvs =
-        {
-            { u0, 0.0f },
-            { u1, 0.0f },
-            { u1, 1.0f },
-            { u0, 1.0f }
-        };
+            const std::size_t a =
+                rings[ring] + i;
 
-        // ---------------------------------------------
-        // TOP RIM
-        // Normals point +Y.
-        // ---------------------------------------------
+            const std::size_t b =
+                rings[nextRing] + i;
 
-        faceIndex = AddFace(
-            { ot0, it0, it1, ot1 }
-        );
+            const std::size_t c =
+                rings[nextRing] + next;
 
-        for (std::size_t index :
-        m_faces[faceIndex].vertices)
-        {
-            const glm::vec3& p =
-                m_vertices[index].position;
+            const std::size_t d =
+                rings[ring] + next;
 
-            m_faces[faceIndex].uvs.emplace_back(
-                0.5f + p.x / (radius * 2.0f),
-                0.5f - p.z / (radius * 2.0f)
-            );
-        }
+            // Create an editable quad.
 
-        // ---------------------------------------------
-        // BOTTOM RIM
-        // Normals point -Y.
-        // ---------------------------------------------
+            const std::size_t faceIndex =
+                AddFace({ a, b, c, d });
 
-        faceIndex = AddFace(
-            { ob0, ob1, ib1, ib0 }
-        );
+            EditFace& face =
+                m_faces[faceIndex];
 
-        for (std::size_t index :
-        m_faces[faceIndex].vertices)
-        {
-            const glm::vec3& p =
-                m_vertices[index].position;
+            // =========================================
+            // PLANAR UV MAPPING
+            // Used for rims and flange shoulders.
+            // =========================================
 
-            m_faces[faceIndex].uvs.emplace_back(
-                0.5f + p.x / (radius * 2.0f),
-                0.5f + p.z / (radius * 2.0f)
-            );
+            if (planarSurface)
+            {
+                for (std::size_t index :
+                face.vertices)
+                {
+                    const glm::vec3& p =
+                        m_vertices[index].position;
+
+                    const float u =
+                        0.5f +
+                        p.x / (uvRadius * 2.0f);
+
+                    const float v =
+                        upwardFacing
+                        ? 0.5f -
+                        p.z / (uvRadius * 2.0f)
+                        : 0.5f +
+                        p.z / (uvRadius * 2.0f);
+
+                    face.uvs.emplace_back(u, v);
+                }
+            }
+
+            // =========================================
+            // INNER WALL UV MAPPING
+            // =========================================
+
+            else if (innerSurface)
+            {
+                face.uvs =
+                {
+                    { u0, v0 },
+                    { u0, v1 },
+                    { u1, v1 },
+                    { u1, v0 }
+                };
+            }
+
+            // =========================================
+            // OUTER WALL UV MAPPING
+            // =========================================
+
+            else
+            {
+                face.uvs =
+                {
+                    { 1.0f - u0, v0 },
+                    { 1.0f - u0, v1 },
+                    { 1.0f - u1, v1 },
+                    { 1.0f - u1, v0 }
+                };
+            }
+
+            // Default material for now.
+            // Assign pipe body or flange material.
+
+            face.materialIndex = materialIndex;
+            //face.materialIndex = 0;
         }
     }
 
@@ -2368,8 +2582,9 @@ bool MeshEditing::CreatePipe(int sectors, float radius, float height, float wall
     RebuildEdges();
 
     BOX_LOG_INFO(
-        "Created editable pipe. "
+        "Created procedural pipe. "
         << "Sectors=" << sectors
+        << " Rings=" << rings.size()
         << " Vertices=" << GetVertexCount()
         << " Edges=" << GetEdgeCount()
         << " Faces=" << GetFaceCount()
@@ -2377,11 +2592,906 @@ bool MeshEditing::CreatePipe(int sectors, float radius, float height, float wall
 
     return
         !m_vertices.empty() &&
-        !m_faces.empty();
+        !m_faces.empty() &&
+        !m_edges.empty();
 }
 
+// =====================================================
+// CREATE PROCEDURAL PIPE BEND WITH OPTIONAL FLANGES
+// =====================================================
 
+bool MeshEditing::CreatePipeBend(
+    const PipeSettings& settings)
+{
+    const int sectors =
+        std::clamp(settings.sectors, 3, 128);
 
+    const int bendSegments =
+        std::clamp(settings.bendSegments, 2, 128);
+
+    const float radius = settings.radius;
+
+    const float wallThickness =
+        settings.wallThickness;
+
+    const float bendRadius =
+        settings.bendRadius;
+
+    const float flangeRadius =
+        settings.flangeRadius;
+
+    const float flangeThickness =
+        settings.flangeThickness;
+
+    const bool startFlange =
+        settings.bottomFlange;
+
+    const bool endFlange =
+        settings.topFlange;
+
+    const bool hasFlanges =
+        startFlange || endFlange;
+
+    // =================================================
+    // DETERMINE BEND ANGLE
+    // =================================================
+
+    float bendAngle = 0.0f;
+
+    switch (settings.type)
+    {
+    case PipeType::Bend45:
+        bendAngle = glm::radians(45.0f);
+        break;
+
+    case PipeType::Bend90:
+        bendAngle = glm::radians(90.0f);
+        break;
+
+    default:
+        return false;
+    }
+
+    // =================================================
+    // VALIDATE PIPE DIMENSIONS
+    // =================================================
+
+    if (!std::isfinite(radius) ||
+        !std::isfinite(wallThickness) ||
+        !std::isfinite(bendRadius) ||
+        radius <= 0.0f ||
+        wallThickness <= 0.0f ||
+        wallThickness >= radius ||
+        bendRadius <= radius)
+    {
+        BOX_LOG_ERROR(
+            "CreatePipeBend: Invalid pipe dimensions"
+        );
+
+        return false;
+    }
+
+    // =================================================
+    // VALIDATE FLANGE DIMENSIONS
+    // =================================================
+
+    if (hasFlanges)
+    {
+        if (!std::isfinite(flangeRadius) ||
+            !std::isfinite(flangeThickness) ||
+            flangeRadius <= radius ||
+            flangeRadius >= bendRadius ||
+            flangeThickness <= 0.0f)
+        {
+            BOX_LOG_ERROR(
+                "CreatePipeBend: Invalid flange dimensions"
+            );
+
+            return false;
+        }
+    }
+
+    Clear();
+
+    m_shadingMode = ShadingMode::Smooth;
+
+    const float innerRadius =
+        radius - wallThickness;
+
+    const float twoPi =
+        glm::two_pi<float>();
+
+    const float arcLength =
+        bendRadius * bendAngle;
+
+    const float startDistance =
+        startFlange ? -flangeThickness : 0.0f;
+
+    const float endDistance =
+        arcLength +
+        (endFlange ? flangeThickness : 0.0f);
+
+    const float totalLength =
+        endDistance - startDistance;
+
+    const float uvRadius =
+        hasFlanges ? flangeRadius : radius;
+
+    // =================================================
+    // PIPE PROFILE
+    // =================================================
+
+    struct BendProfilePoint
+    {
+        float distance;
+
+        float radius;
+
+        std::size_t materialIndex;
+    };
+
+    std::vector<BendProfilePoint> profile;
+
+    // Material index describes the surface connecting
+    // this profile point to the next profile point.
+
+    auto AddProfilePoint =
+        [&](float distance,
+            float ringRadius,
+            std::size_t materialIndex)
+    {
+        profile.push_back(
+            {
+                distance,
+                ringRadius,
+                materialIndex
+            }
+        );
+    };
+
+    // =================================================
+    // START FLANGE
+    // =================================================
+
+    if (startFlange)
+    {
+        // Outside edge of the start flange.
+
+        AddProfilePoint(
+            startDistance,
+            flangeRadius,
+            1
+        );
+
+        // Flange shoulder.
+
+        AddProfilePoint(
+            0.0f,
+            flangeRadius,
+            1
+        );
+    }
+
+    // =================================================
+    // OUTER CURVED PIPE WALL
+    // =================================================
+
+    for (int segment = 0;
+        segment <= bendSegments;
+        ++segment)
+    {
+        const float t =
+            static_cast<float>(segment) /
+            static_cast<float>(bendSegments);
+
+        const bool lastSegment =
+            segment == bendSegments;
+
+        AddProfilePoint(
+            arcLength * t,
+            radius,
+            lastSegment && endFlange ? 1 : 0
+        );
+    }
+
+    // =================================================
+    // END FLANGE
+    // =================================================
+
+    if (endFlange)
+    {
+        AddProfilePoint(
+            arcLength,
+            flangeRadius,
+            1
+        );
+
+        AddProfilePoint(
+            endDistance,
+            flangeRadius,
+            1
+        );
+
+        // Inner edge of the end rim.
+
+        AddProfilePoint(
+            endDistance,
+            innerRadius,
+            0
+        );
+    }
+
+    // =================================================
+    // INNER CURVED PIPE WALL
+    //
+    // Travel back towards the beginning of the pipe.
+    // This automatically reverses the face winding.
+    // =================================================
+
+    for (int segment = bendSegments;
+        segment >= 0;
+        --segment)
+    {
+        const float t =
+            static_cast<float>(segment) /
+            static_cast<float>(bendSegments);
+
+        AddProfilePoint(
+            arcLength * t,
+            innerRadius,
+            0
+        );
+    }
+
+    // =================================================
+    // INNER WALL OF START FLANGE
+    // =================================================
+
+    if (startFlange)
+    {
+        AddProfilePoint(
+            startDistance,
+            innerRadius,
+            1
+        );
+    }
+
+    // =================================================
+    // CREATE ALL VERTEX RINGS
+    // =================================================
+
+    std::vector<std::size_t> rings;
+
+    rings.reserve(profile.size());
+
+    for (const BendProfilePoint& point : profile)
+    {
+        rings.push_back(m_vertices.size());
+
+        // Restrict the angle to the curved body.
+
+        const float angle = std::clamp(
+            point.distance / bendRadius,
+            0.0f,
+            bendAngle
+        );
+
+        const float cosAngle =
+            std::cos(angle);
+
+        const float sinAngle =
+            std::sin(angle);
+
+        glm::vec3 centre(
+            bendRadius * (1.0f - cosAngle),
+            bendRadius * sinAngle,
+            0.0f
+        );
+
+        // Direction along the pipe centreline.
+
+        const glm::vec3 tangent(
+            sinAngle,
+            cosAngle,
+            0.0f
+        );
+
+        // Direction across the pipe.
+
+        const glm::vec3 radialDirection(
+            cosAngle,
+            -sinAngle,
+            0.0f
+        );
+
+        const glm::vec3 binormal(
+            0.0f,
+            0.0f,
+            1.0f
+        );
+
+        // =============================================
+        // STRAIGHT FLANGE EXTENSIONS
+        // =============================================
+
+        if (point.distance < 0.0f)
+        {
+            centre +=
+                tangent * point.distance;
+        }
+        else if (point.distance > arcLength)
+        {
+            centre += tangent *
+                (point.distance - arcLength);
+        }
+
+        // =============================================
+        // GENERATE THIS RING
+        // =============================================
+
+        for (int i = 0; i < sectors; ++i)
+        {
+            const float sectorAngle =
+                static_cast<float>(i) *
+                twoPi /
+                static_cast<float>(sectors);
+
+            const glm::vec3 position =
+                centre +
+                radialDirection *
+                (std::cos(sectorAngle) *
+                    point.radius) +
+                binormal *
+                (std::sin(sectorAngle) *
+                    point.radius);
+
+            AddVertex(position);
+        }
+    }
+
+    // =================================================
+    // CONNECT ALL PROFILE RINGS
+    // =================================================
+
+    for (std::size_t ring = 0;
+        ring < rings.size();
+        ++ring)
+    {
+        const std::size_t nextRing =
+            (ring + 1) % rings.size();
+
+        const BendProfilePoint& pointA =
+            profile[ring];
+
+        const BendProfilePoint& pointB =
+            profile[nextRing];
+
+        const bool planarSurface =
+            pointA.distance == pointB.distance;
+
+        const bool innerSurface =
+            !planarSurface &&
+            pointB.distance < pointA.distance;
+
+        const bool forwardFacing =
+            pointB.radius < pointA.radius;
+
+        const float v0 =
+            (pointA.distance - startDistance) /
+            totalLength;
+
+        const float v1 =
+            (pointB.distance - startDistance) /
+            totalLength;
+
+        for (int i = 0; i < sectors; ++i)
+        {
+            const int next =
+                (i + 1) % sectors;
+
+            const float u0 =
+                static_cast<float>(i) / sectors;
+
+            const float u1 =
+                static_cast<float>(i + 1) / sectors;
+
+            const std::size_t a =
+                rings[ring] + i;
+
+            const std::size_t b =
+                rings[nextRing] + i;
+
+            const std::size_t c =
+                rings[nextRing] + next;
+
+            const std::size_t d =
+                rings[ring] + next;
+
+            const std::size_t faceIndex =
+                AddFace({ a, b, c, d });
+
+            EditFace& face =
+                m_faces[faceIndex];
+
+            // =========================================
+            // PLANAR UV MAPPING
+            // Rims and flange shoulders.
+            // =========================================
+
+            if (planarSurface)
+            {
+                auto PlanarUV =
+                    [&](float u, float r)
+                    -> glm::vec2
+                {
+                    const float angle =
+                        u * twoPi;
+
+                    const float scale =
+                        r / (uvRadius * 2.0f);
+
+                    return glm::vec2(
+                        0.5f +
+                        std::cos(angle) * scale,
+
+                        0.5f +
+                        (forwardFacing ? -1.0f : 1.0f) *
+                        std::sin(angle) * scale
+                    );
+                };
+
+                face.uvs =
+                {
+                    PlanarUV(u0, pointA.radius),
+                    PlanarUV(u0, pointB.radius),
+                    PlanarUV(u1, pointB.radius),
+                    PlanarUV(u1, pointA.radius)
+                };
+            }
+
+            // =========================================
+            // INNER PIPE WALL UV MAPPING
+            // =========================================
+
+            else if (innerSurface)
+            {
+                face.uvs =
+                {
+                    { u0, v0 },
+                    { u0, v1 },
+                    { u1, v1 },
+                    { u1, v0 }
+                };
+            }
+
+            // =========================================
+            // OUTER PIPE WALL UV MAPPING
+            // =========================================
+
+            else
+            {
+                face.uvs =
+                {
+                    { 1.0f - u0, v0 },
+                    { 1.0f - u0, v1 },
+                    { 1.0f - u1, v1 },
+                    { 1.0f - u1, v0 }
+                };
+            }
+
+            // =========================================
+            // MATERIAL ASSIGNMENT
+            // =========================================
+
+            face.materialIndex =
+                pointA.materialIndex;
+        }
+    }
+
+    // =================================================
+    // REBUILD EDITABLE EDGES
+    // =================================================
+
+    RebuildEdges();
+
+    BOX_LOG_INFO(
+        "Created procedural pipe bend. "
+        << "Angle=" << glm::degrees(bendAngle)
+        << " BendRadius=" << bendRadius
+        << " Rings=" << rings.size()
+        << " Vertices=" << GetVertexCount()
+        << " Edges=" << GetEdgeCount()
+        << " Faces=" << GetFaceCount()
+    );
+
+    return
+        !m_vertices.empty() &&
+        !m_faces.empty() &&
+        !m_edges.empty();
+}
+
+//// =====================================================
+//// CREATE PROCEDURAL PIPE BEND
+//// =====================================================
+//
+//bool MeshEditing::CreatePipeBend(const PipeSettings& settings)
+//{
+//    const int sectors =
+//        std::clamp(settings.sectors, 3, 128);
+//
+//    const int bendSegments =
+//        std::clamp(settings.bendSegments, 2, 128);
+//
+//    const float radius =
+//        settings.radius;
+//
+//    const float wallThickness =
+//        settings.wallThickness;
+//
+//    const float bendRadius =
+//        settings.bendRadius;
+//
+//    // =================================================
+//    // DETERMINE BEND ANGLE
+//    // =================================================
+//
+//    float bendAngle = 0.0f;
+//
+//    switch (settings.type)
+//    {
+//    case PipeType::Bend45:
+//
+//        bendAngle = glm::radians(45.0f);
+//
+//        break;
+//
+//    case PipeType::Bend90:
+//
+//        bendAngle = glm::radians(90.0f);
+//
+//        break;
+//
+//    default:
+//
+//        return false;
+//    }
+//
+//    // =================================================
+//    // VALIDATE SETTINGS
+//    // =================================================
+//
+//    if (!std::isfinite(radius) ||
+//        !std::isfinite(wallThickness) ||
+//        !std::isfinite(bendRadius) ||
+//        radius <= 0.0f ||
+//        wallThickness <= 0.0f ||
+//        wallThickness >= radius ||
+//        bendRadius <= radius)
+//    {
+//        BOX_LOG_ERROR(
+//            "CreatePipeBend: Invalid pipe dimensions"
+//        );
+//
+//        return false;
+//    }
+//
+//    Clear();
+//
+//    m_shadingMode = ShadingMode::Smooth;
+//
+//    const float innerRadius =
+//        radius - wallThickness;
+//
+//    const float twoPi =
+//        glm::two_pi<float>();
+//
+//    // =================================================
+//    // STORE INNER AND OUTER RINGS
+//    // =================================================
+//
+//    std::vector<std::size_t> outerRings;
+//
+//    std::vector<std::size_t> innerRings;
+//
+//    outerRings.reserve(bendSegments + 1);
+//
+//    innerRings.reserve(bendSegments + 1);
+//
+//    // =================================================
+//    // CREATE A SINGLE VERTEX RING
+//    // =================================================
+//
+//    auto CreateRing =
+//        [&](float angle, float ringRadius)
+//        -> std::size_t
+//    {
+//        const std::size_t firstVertex =
+//            m_vertices.size();
+//
+//        const float cosAngle =
+//            std::cos(angle);
+//
+//        const float sinAngle =
+//            std::sin(angle);
+//
+//        // Centre of this ring along the bend.
+//
+//        const glm::vec3 centre(
+//            bendRadius * (1.0f - cosAngle),
+//            bendRadius * sinAngle,
+//            0.0f
+//        );
+//
+//        // Local horizontal direction.
+//        // Rotates with the bend.
+//
+//        const glm::vec3 radialDirection(
+//            cosAngle,
+//            -sinAngle,
+//            0.0f
+//        );
+//
+//        const glm::vec3 binormal(
+//            0.0f,
+//            0.0f,
+//            1.0f
+//        );
+//
+//        for (int i = 0; i < sectors; ++i)
+//        {
+//            const float sectorAngle =
+//                static_cast<float>(i) *
+//                twoPi /
+//                static_cast<float>(sectors);
+//
+//            const glm::vec3 position =
+//                centre +
+//                radialDirection *
+//                (std::cos(sectorAngle) * ringRadius) +
+//                binormal *
+//                (std::sin(sectorAngle) * ringRadius);
+//
+//            AddVertex(position);
+//        }
+//
+//        return firstVertex;
+//    };
+//
+//    // =================================================
+//    // GENERATE ALL BEND RINGS
+//    // =================================================
+//
+//    for (int segment = 0;
+//        segment <= bendSegments;
+//        ++segment)
+//    {
+//        const float t =
+//            static_cast<float>(segment) /
+//            static_cast<float>(bendSegments);
+//
+//        const float angle =
+//            bendAngle * t;
+//
+//        outerRings.push_back(
+//            CreateRing(angle, radius)
+//        );
+//
+//        innerRings.push_back(
+//            CreateRing(angle, innerRadius)
+//        );
+//    }
+//
+//    // =================================================
+//    // CONNECT THE BEND RINGS
+//    // =================================================
+//
+//    for (int segment = 0;
+//        segment < bendSegments;
+//        ++segment)
+//    {
+//        const float v0 =
+//            static_cast<float>(segment) /
+//            bendSegments;
+//
+//        const float v1 =
+//            static_cast<float>(segment + 1) /
+//            bendSegments;
+//
+//        for (int i = 0; i < sectors; ++i)
+//        {
+//            const int next =
+//                (i + 1) % sectors;
+//
+//            const float u0 =
+//                static_cast<float>(i) / sectors;
+//
+//            const float u1 =
+//                static_cast<float>(i + 1) /
+//                sectors;
+//
+//            // =========================================
+//            // OUTER PIPE WALL
+//            // =========================================
+//
+//            const std::size_t outerA =
+//                outerRings[segment] + i;
+//
+//            const std::size_t outerB =
+//                outerRings[segment + 1] + i;
+//
+//            const std::size_t outerC =
+//                outerRings[segment + 1] + next;
+//
+//            const std::size_t outerD =
+//                outerRings[segment] + next;
+//
+//            const std::size_t outerFace =
+//                AddFace(
+//                    {
+//                        outerA,
+//                        outerB,
+//                        outerC,
+//                        outerD
+//                    }
+//                );
+//
+//            m_faces[outerFace].uvs =
+//            {
+//                { 1.0f - u0, v0 },
+//                { 1.0f - u0, v1 },
+//                { 1.0f - u1, v1 },
+//                { 1.0f - u1, v0 }
+//            };
+//
+//            m_faces[outerFace].materialIndex = 0;
+//
+//            // =========================================
+//            // INNER PIPE WALL
+//            // Reverse winding for inward normals.
+//            // =========================================
+//
+//            const std::size_t innerA =
+//                innerRings[segment] + i;
+//
+//            const std::size_t innerB =
+//                innerRings[segment + 1] + i;
+//
+//            const std::size_t innerC =
+//                innerRings[segment + 1] + next;
+//
+//            const std::size_t innerD =
+//                innerRings[segment] + next;
+//
+//            const std::size_t innerFace =
+//                AddFace(
+//                    {
+//                        innerA,
+//                        innerD,
+//                        innerC,
+//                        innerB
+//                    }
+//                );
+//
+//            m_faces[innerFace].uvs =
+//            {
+//                { u0, v0 },
+//                { u1, v0 },
+//                { u1, v1 },
+//                { u0, v1 }
+//            };
+//
+//            m_faces[innerFace].materialIndex = 0;
+//        }
+//    }
+//
+//    // =================================================
+//    // CREATE OPEN END RIMS
+//    // =================================================
+//
+//    for (int i = 0; i < sectors; ++i)
+//    {
+//        const int next =
+//            (i + 1) % sectors;
+//
+//        const float angleA =
+//            static_cast<float>(i) *
+//            twoPi / sectors;
+//
+//        const float angleB =
+//            static_cast<float>(i + 1) *
+//            twoPi / sectors;
+//
+//        // Planar UV coordinates for the rims.
+//
+//        auto RimUV =
+//            [&](float angle,
+//                float ringRadius,
+//                bool endRim)
+//            -> glm::vec2
+//        {
+//            const float scale =
+//                ringRadius / (radius * 2.0f);
+//
+//            return glm::vec2(
+//                0.5f + std::cos(angle) * scale,
+//                0.5f +
+//                (endRim ? -1.0f : 1.0f) *
+//                std::sin(angle) * scale
+//            );
+//        };
+//
+//        // =============================================
+//        // START RIM
+//        // =============================================
+//
+//        const std::size_t startFace =
+//            AddFace(
+//                {
+//                    outerRings.front() + i,
+//                    outerRings.front() + next,
+//                    innerRings.front() + next,
+//                    innerRings.front() + i
+//                }
+//            );
+//
+//        m_faces[startFace].uvs =
+//        {
+//            RimUV(angleA, radius, false),
+//            RimUV(angleB, radius, false),
+//            RimUV(angleB, innerRadius, false),
+//            RimUV(angleA, innerRadius, false)
+//        };
+//
+//        m_faces[startFace].materialIndex = 0;
+//
+//        // =============================================
+//        // END RIM
+//        // =============================================
+//
+//        const std::size_t endFace =
+//            AddFace(
+//                {
+//                    outerRings.back() + i,
+//                    innerRings.back() + i,
+//                    innerRings.back() + next,
+//                    outerRings.back() + next
+//                }
+//            );
+//
+//        m_faces[endFace].uvs =
+//        {
+//            RimUV(angleA, radius, true),
+//            RimUV(angleA, innerRadius, true),
+//            RimUV(angleB, innerRadius, true),
+//            RimUV(angleB, radius, true)
+//        };
+//
+//        m_faces[endFace].materialIndex = 0;
+//    }
+//
+//    // =================================================
+//    // BUILD EDITABLE EDGES
+//    // =================================================
+//
+//    RebuildEdges();
+//
+//    BOX_LOG_INFO(
+//        "Created procedural pipe bend. "
+//        << "Angle=" << glm::degrees(bendAngle)
+//        << " BendRadius=" << bendRadius
+//        << " BendSegments=" << bendSegments
+//        << " RadialSegments=" << sectors
+//        << " Vertices=" << GetVertexCount()
+//        << " Edges=" << GetEdgeCount()
+//        << " Faces=" << GetFaceCount()
+//    );
+//
+//    return
+//        !m_vertices.empty() &&
+//        !m_faces.empty() &&
+//        !m_edges.empty();
+//}
+//
 
 // ----------------------------------------------
 // Create a cone mesh with the specified number of sectors, radius, and height.
