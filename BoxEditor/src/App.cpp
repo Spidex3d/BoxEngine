@@ -167,6 +167,27 @@ bool App::Init()
 	// ------------------------------ End Ecosystem Panel ----------------------------------
 
 
+
+    // =====================================================
+    // INITIALIZE PANEL MAKER
+    // =====================================================
+
+    m_panelMakerPanel =
+        std::make_unique<PanelMakerPanel>();
+
+    if (!m_panelMakerPanel->Initialize())
+    {
+        BOX_LOG_ERROR(
+            "PanelMakerPanel failed to initialize"
+        );
+
+        m_panelMakerPanel.reset();
+
+        return false;
+    }
+
+	// ----------------------------------------- End Initialize Panel Maker -----------------------------------------
+
     // test texture units
     GLint maxTextureUnits = 0;
 
@@ -446,6 +467,20 @@ int App::Run()
         }
         // ------------------------------ End Ecosystem Panel ----------------------------------
 
+        // =====================================================
+        // DRAW PANEL MAKER
+        // =====================================================
+
+        if (m_panelMakerPanel)
+        {
+            const PanelMakerAction panelAction =
+                m_panelMakerPanel->Draw(*m_engine);
+
+            HandlePanelMakerAction(panelAction);
+        }
+
+		// ----------------------------------------- End Draw Panel Maker -----------------------------------------
+
 		// ----------------------- Draw the Help panel if it is open -----------------------
         if (m_helpPanel)
         {
@@ -684,6 +719,20 @@ void App::HandleMenuAction(MenuAction action, BoxEngine& engine)
         }
         BOX_LOG_INFO("Ecosystem menu action triggered");
         break;
+		// New menu action for the Panel Maker
+    case MenuAction::Panels:
+
+        if (m_panelMakerPanel)
+        {
+            m_panelMakerPanel->Open();
+        }
+
+        BOX_LOG_INFO(
+            "Panel Maker menu action triggered"
+        );
+
+        break;
+
 	case MenuAction::UV:
 		if (m_uvPanel)
 		{
@@ -710,6 +759,9 @@ void App::HandleMenuAction(MenuAction action, BoxEngine& engine)
         break;
     }
 }
+
+
+
 // handel the viewport actions from the SceneViewportPanel
 void App::HandleViewportAction(ViewportAction action, BoxEngine& engine)
 {
@@ -1623,6 +1675,59 @@ void App::HandleEcoSystemAction(
     }
 }
 
+// =====================================================
+// HANDLE PANEL MAKER ACTIONS
+// =====================================================
+
+void App::HandlePanelMakerAction(
+    PanelMakerAction action)
+{
+    if (!m_engine || !m_panelMakerPanel)
+    {
+        return;
+    }
+
+    switch (action)
+    {
+        // ---------------------------------------------
+        // ADD STRAIGHT PIPE
+        // ---------------------------------------------
+
+    case PanelMakerAction::AddPipe:
+    {
+        if (!m_engine->AddEditablePipe(
+            glm::vec3(0.0f),
+            m_panelMakerPanel->GetPipeSectors(),
+            m_panelMakerPanel->GetPipeRadius(),
+            m_panelMakerPanel->GetPipeLength(),
+            m_panelMakerPanel->GetPipeWallThickness()
+        ))
+        {
+            BOX_LOG_ERROR(
+                "Panel Maker failed to generate pipe"
+            );
+        }
+        else
+        {
+            BOX_LOG_INFO(
+                "Panel Maker generated pipe"
+            );
+        }
+
+        break;
+    }
+
+    case PanelMakerAction::None:
+
+    default:
+
+        break;
+    }
+}
+
+
+
+
 
 
 void App::HandleInput()
@@ -1825,6 +1930,13 @@ void App::Shutdown()
     m_helpPanel.reset();
     }
     
+    // Shutdown the Panel Maker panel
+
+     if (m_panelMakerPanel)
+     {
+         m_panelMakerPanel.reset();
+     }
+
     // Shutdown the UV panel
     if (m_uvPanel)
     {

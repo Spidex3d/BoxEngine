@@ -788,6 +788,48 @@ bool Entity::CreateCylinder(int sectors, int stacks, float radius, float height)
     return true;
 }
 
+bool Entity::CreatePipe(int sectors, float radius, float height, float wallThickness)
+{
+    Destroy();
+
+    if (!m_editableMesh.CreatePipe(
+        sectors,
+        radius,
+        height,
+        wallThickness))
+    {
+        return false;
+    }
+
+    m_primitiveType = EntityPrimitiveType::Pipe;
+
+    m_baseEditableMesh = m_editableMesh;
+
+    if (!m_editableMesh.BuildRenderMesh(m_meshData))
+    {
+        return false;
+    }
+
+    if (!CreateBuffersFromMeshData())
+    {
+        return false;
+    }
+
+    m_aabbMin = glm::vec3(
+        -radius,
+        -height * 0.5f,
+        -radius
+    );
+
+    m_aabbMax = glm::vec3(
+        radius,
+        height * 0.5f,
+        radius
+    );
+
+    return true;
+}
+
 bool Entity::UpdateCylinder()
 {
     // -----------------------------------------

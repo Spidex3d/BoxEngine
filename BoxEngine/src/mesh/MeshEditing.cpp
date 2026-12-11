@@ -2187,6 +2187,202 @@ bool MeshEditing::CreateCylinder(int sectors, int stacks, float radius, float he
 
 // ---------------------------------------------- End of Cylinder Creation ----------------------------------------------
 
+// =====================================================
+// CREATE STRAIGHT HOLLOW PIPE
+// =====================================================
+
+bool MeshEditing::CreatePipe(int sectors, float radius, float height, float wallThickness)
+{
+    if (!std::isfinite(radius) ||
+        !std::isfinite(height) ||
+        !std::isfinite(wallThickness) ||
+        radius <= 0.0f ||
+        height <= 0.0f ||
+        wallThickness <= 0.0f ||
+        wallThickness >= radius)
+    {
+        BOX_LOG_ERROR(
+            "MeshEditing::CreatePipe: Invalid dimensions"
+        );
+
+        return false;
+    }
+
+    Clear();
+
+    m_shadingMode = ShadingMode::Flat;
+
+    if (sectors < 3)
+        sectors = 3;
+
+    const float halfHeight = height * 0.5f;
+    const float innerRadius = radius - wallThickness;
+
+    // =================================================
+    // CREATE FOUR RINGS
+    // =================================================
+
+    auto CreateRing = [&](float ringRadius, float y)
+    {
+        const std::size_t startIndex = m_vertices.size();
+
+        for (int i = 0; i < sectors; ++i)
+        {
+            const float angle =
+                static_cast<float>(i) * 2.0f * pi /
+                static_cast<float>(sectors);
+
+            AddVertex(
+                glm::vec3(
+                    std::cos(angle) * ringRadius,
+                    y,
+                    std::sin(angle) * ringRadius
+                )
+            );
+        }
+
+        return startIndex;
+    };
+
+    const std::size_t outerBottom =
+        CreateRing(radius, -halfHeight);
+
+    const std::size_t outerTop =
+        CreateRing(radius, halfHeight);
+
+    const std::size_t innerBottom =
+        CreateRing(innerRadius, -halfHeight);
+
+    const std::size_t innerTop =
+        CreateRing(innerRadius, halfHeight);
+
+    // =================================================
+    // CREATE QUAD FACES WITH UV COORDINATES
+    // =================================================
+
+    for (int i = 0; i < sectors; ++i)
+    {
+        const int next = (i + 1) % sectors;
+
+        const float u0 =
+            static_cast<float>(i) / sectors;
+
+        const float u1 =
+            static_cast<float>(i + 1) / sectors;
+
+        // Outer wall vertices
+        const std::size_t ob0 = outerBottom + i;
+        const std::size_t ob1 = outerBottom + next;
+
+        const std::size_t ot0 = outerTop + i;
+        const std::size_t ot1 = outerTop + next;
+
+        // Inner wall vertices
+        const std::size_t ib0 = innerBottom + i;
+        const std::size_t ib1 = innerBottom + next;
+
+        const std::size_t it0 = innerTop + i;
+        const std::size_t it1 = innerTop + next;
+
+        // ---------------------------------------------
+        // OUTER WALL
+        // Normals face outwards.
+        // ---------------------------------------------
+
+        std::size_t faceIndex = AddFace(
+            { ob0, ot0, ot1, ob1 }
+        );
+
+        m_faces[faceIndex].uvs =
+        {
+            { 1.0f - u0, 0.0f },
+            { 1.0f - u0, 1.0f },
+            { 1.0f - u1, 1.0f },
+            { 1.0f - u1, 0.0f }
+        };
+
+        // ---------------------------------------------
+        // INNER WALL
+        // Reverse winding so normals face inwards.
+        // ---------------------------------------------
+
+        faceIndex = AddFace(
+            { ib0, ib1, it1, it0 }
+        );
+
+        m_faces[faceIndex].uvs =
+        {
+            { u0, 0.0f },
+            { u1, 0.0f },
+            { u1, 1.0f },
+            { u0, 1.0f }
+        };
+
+        // ---------------------------------------------
+        // TOP RIM
+        // Normals point +Y.
+        // ---------------------------------------------
+
+        faceIndex = AddFace(
+            { ot0, it0, it1, ot1 }
+        );
+
+        for (std::size_t index :
+        m_faces[faceIndex].vertices)
+        {
+            const glm::vec3& p =
+                m_vertices[index].position;
+
+            m_faces[faceIndex].uvs.emplace_back(
+                0.5f + p.x / (radius * 2.0f),
+                0.5f - p.z / (radius * 2.0f)
+            );
+        }
+
+        // ---------------------------------------------
+        // BOTTOM RIM
+        // Normals point -Y.
+        // ---------------------------------------------
+
+        faceIndex = AddFace(
+            { ob0, ob1, ib1, ib0 }
+        );
+
+        for (std::size_t index :
+        m_faces[faceIndex].vertices)
+        {
+            const glm::vec3& p =
+                m_vertices[index].position;
+
+            m_faces[faceIndex].uvs.emplace_back(
+                0.5f + p.x / (radius * 2.0f),
+                0.5f + p.z / (radius * 2.0f)
+            );
+        }
+    }
+
+    // =================================================
+    // REBUILD EDITABLE EDGES
+    // =================================================
+
+    RebuildEdges();
+
+    BOX_LOG_INFO(
+        "Created editable pipe. "
+        << "Sectors=" << sectors
+        << " Vertices=" << GetVertexCount()
+        << " Edges=" << GetEdgeCount()
+        << " Faces=" << GetFaceCount()
+    );
+
+    return
+        !m_vertices.empty() &&
+        !m_faces.empty();
+}
+
+
+
+
 // ----------------------------------------------
 // Create a cone mesh with the specified number of sectors, radius, and height.
 // ----------------------------------------------

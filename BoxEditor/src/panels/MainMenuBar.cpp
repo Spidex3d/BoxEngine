@@ -189,6 +189,18 @@ MenuAction MainMenuBar::DrawMainMenu()
             ImGui::EndMenu();
         }
 
+        if (ImGui::BeginMenu("Panel Maker"))
+        {
+            if (ImGui::MenuItem("Panel Maker"))
+            {
+                action = MenuAction::Panels; // open the ecosystem panel
+
+            }
+
+            ImGui::EndMenu();
+        }
+
+
 		// UV menu for UV mapping tools
         if (ImGui::BeginMenu("UV"))
         {

@@ -173,6 +173,7 @@
     <ClInclude Include="inc\mesh\ParticleSystem\ParticleSystemRender.h" />
     <ClInclude Include="inc\mesh\ParticleSystem\ParticleScatter.h" />
     <ClInclude Include="inc\mesh\ParticleSystem\PlantPreview.h" />
+    <ClInclude Include="inc\mesh\PipeSettings.h" />
     <ClInclude Include="inc\mesh\UV\UVMapping.h" />
     <ClInclude Include="inc\rendering\Framebuffer.h" />
     <ClInclude Include="inc\rendering\grid.h" />

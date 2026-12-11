@@ -10,6 +10,8 @@
 #include <fileManager\mbxManager.h> 
 #include <miniBoxLog.h>
 #include "panels\EcosystemPanel.h"
+#include "panels/PanelMakerPanel.h"
+
 #include <fileManager/objManager.h>
 
 class BoxWindow;
@@ -60,6 +62,9 @@ private:
 	// Ecosystem, Rocks, floor, water, terrain, grass, plants & tree generation 
 	std::unique_ptr<EcosystemPanel> m_ecosystemPanel;
 
+	// Panel Maker - Pipes, Corridors, Greebles and Cables
+	std::unique_ptr<PanelMakerPanel> m_panelMakerPanel;
+
 	std::unique_ptr<mbxManager>m_mbxManager;
 
 	std::unique_ptr<MaterialEditorPanel> m_materialEditorPanel; // Material Editor panel for ImGui
@@ -81,6 +86,10 @@ private:
 	int m_generatedTreeTrunkID = -1;	// ID of the generated tree trunk entity so we can join it with the leaves entity
 	int m_generatedTreeLeavesID = -1;	// ID of the generated tree leaves entity so we can join it with the trunk entity
 	int m_treeIndex = 1;				// Index for the generated tree entities so we can give them unique names
+
+	// ------------------------------- Panel Maker Panel -------------------------------
+	void HandlePanelMakerAction(PanelMakerAction action);
+	
 
 private: 
 

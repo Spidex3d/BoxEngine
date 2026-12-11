@@ -91,6 +91,10 @@ public:
     bool AddEditableSphere(const glm::vec3& position);
 
 	bool AddEditableCylinder(const glm::vec3& position = glm::vec3(0.0f), int sectors = 32, int stacks = 1, float radius = 0.5f, float height = 1.0f);
+    
+    bool AddEditablePipe(const glm::vec3& position = glm::vec3(0.0f), int sectors = 32, float radius = 0.15f, float height = 2.0f,
+        float wallThickness = 0.02f);
+    
     // -----------------------------------------------------------------
 	// ------------------------- JoinEntities -------------------------
 	//  -----------------------------------------------------------------

@@ -29,6 +29,7 @@ enum class MenuAction
 	About,
 
 	Ecosystem,
+	Panels,
 
 	UV
 
